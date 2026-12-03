@@ -154,7 +154,7 @@ def cmd_project_space(args) -> None:
 def cmd_hook(args) -> None:
     from app import hooks  # imported here: hooks imports this module
 
-    sys.exit(hooks.run(args.event))
+    sys.exit(hooks.run(args.event, fmt=args.format))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -209,6 +209,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("hook", help="coding-agent hook for agent memory (reads the hook JSON on stdin)")
     p.add_argument("event", choices=["session-start", "pre-tool-use", "stop"])
+    p.add_argument("--format", choices=["claude", "agy"], default="claude",
+                   help="hook JSON dialect: claude (Claude Code, Codex) or agy (Antigravity CLI)")
     p.set_defaults(func=cmd_hook)
 
     return parser
