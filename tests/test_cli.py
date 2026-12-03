@@ -36,7 +36,7 @@ def api(monkeypatch):
         "POST /import": {"imported": 3, "skipped": 1},
     }
 
-    def fake_urlopen(req):
+    def fake_urlopen(req, timeout=None):
         key = f"{req.get_method()} {req.full_url.split('?')[0].replace('http://test', '')}"
         body = json.loads(req.data) if req.data else None
         calls.append((key, req.full_url, dict(req.headers), body))
@@ -181,7 +181,7 @@ def test_http_error(monkeypatch, capsys):
     monkeypatch.setenv("GSNOTE_URL", "http://test")
     monkeypatch.setenv("API_TOKEN", "bad")
 
-    def raise_401(req):
+    def raise_401(req, timeout=None):
         raise HTTPError(req.full_url, 401, "Unauthorized", {},
                         io.BytesIO(b'{"detail": "Unauthorized"}'))
 

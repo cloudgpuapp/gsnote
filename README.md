@@ -93,6 +93,43 @@ Because the host is ignored, `github.com/o/r` and `gitlab.com/o/r` share a space
 
 `search` also takes `--category` and `--broad` (skip the relevance gate). `since`/`until` accept `YYYY-MM-DD` or an ISO-8601 datetime, inclusive.
 
+## Agent hooks
+
+For an instance run with `GSNOTE_PROFILE=agent`, `gsnote hook <event>` gives coding agents automatic project memory. The agent runs the hooks on its own host; the server never contacts the agent. Install the CLI on each host (`uv tool install git+https://github.com/gscode1/gsnote`) and put the agent instance's URL and token in `~/.config/gsnote/agent.env` (mode 600):
+
+```bash
+GSNOTE_AGENT_URL=https://memory.example.com
+GSNOTE_AGENT_TOKEN=<token>
+```
+
+| Hook | What it does |
+|---|---|
+| `session-start` | Tells the agent its [project space](#cli) and lists the newest memories there and in `global` |
+| `pre-tool-use` | Sets `space` of `save_memory`/`search_memory` to the project space (`global` is left alone). Needs only git |
+| `stop` | At most once an hour, and not right after a save, asks the agent to save what the session settled |
+
+Hooks never block the agent: on any error (server down, no config, not a git repository) they print nothing. `GSNOTE_HOOKS=0` turns them off, e.g. for headless runs.
+
+Claude Code: connect the MCP server under any name, then add the hooks to `~/.claude/settings.json`:
+
+```bash
+claude mcp add --scope user --transport http memory https://memory.example.com/mcp \
+  --header "Authorization: Bearer $GSNOTE_AGENT_TOKEN"
+```
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "gsnote hook session-start", "timeout": 10}]}],
+    "PreToolUse": [{"matcher": "mcp__.*__(save|search)_memory",
+                    "hooks": [{"type": "command", "command": "gsnote hook pre-tool-use", "timeout": 10}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "gsnote hook stop", "timeout": 10}]}]
+  }
+}
+```
+
+In a git repository the `pre-tool-use` hook also approves `save_memory` and `search_memory`, so they run without a permission prompt; `delete_memory` still asks. Codex uses the same events and JSON, but this has not been tested there yet.
+
 ## HTTP API
 
 All routes except `/health` need `Authorization: Bearer $API_TOKEN`. If `API_TOKEN` is empty they return 503.

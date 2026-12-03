@@ -17,7 +17,7 @@ class CliError(Exception):
 
 
 def _request(method: str, path: str, *, base_url: str, token: str | None,
-             body: dict | None = None, params: dict | None = None):
+             body: dict | None = None, params: dict | None = None, timeout: float | None = None):
     url = base_url.rstrip("/") + path
     if params:
         url += "?" + urlencode({k: v for k, v in params.items() if v is not None})
@@ -30,7 +30,7 @@ def _request(method: str, path: str, *, base_url: str, token: str | None,
         headers["Authorization"] = f"Bearer {token}"
     req = Request(url, data=data, headers=headers, method=method)
     try:
-        with urlopen(req) as resp:
+        with urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read())
     except HTTPError as e:
         detail = e.read().decode(errors="replace")
@@ -151,6 +151,12 @@ def cmd_project_space(args) -> None:
     print(space)
 
 
+def cmd_hook(args) -> None:
+    from app import hooks  # imported here: hooks imports this module
+
+    sys.exit(hooks.run(args.event))
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--url", help=f"server URL (env GSNOTE_URL, default {DEFAULT_URL})")
@@ -200,6 +206,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("project-space", help="print the agent-memory space for a git repository")
     p.add_argument("path", nargs="?", default=".")
     p.set_defaults(func=cmd_project_space)
+
+    p = sub.add_parser("hook", help="coding-agent hook for agent memory (reads the hook JSON on stdin)")
+    p.add_argument("event", choices=["session-start", "pre-tool-use", "stop"])
+    p.set_defaults(func=cmd_hook)
 
     return parser
 
