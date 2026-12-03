@@ -133,7 +133,30 @@ claude mcp add --scope user --transport http memory https://memory.example.com/m
 }
 ```
 
-In a git repository the `pre-tool-use` hook also approves `save_memory` and `search_memory` of that server (no other), so they run without a permission prompt; `delete_memory` still asks. Codex uses the same events and JSON, but this has not been tested there yet.
+In a git repository the `pre-tool-use` hook also approves `save_memory` and `search_memory` of that server (no other), so they run without a permission prompt; `delete_memory` still asks.
+
+Codex: same hooks and JSON. Put the three entries above into `~/.codex/hooks.json` (hooks must be reviewed/trusted in `/hooks` before they run) and add the server to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.memory]
+url = "https://memory.example.com/mcp"
+bearer_token_env_var = "GSNOTE_AGENT_TOKEN" # or http_headers = { Authorization = "Bearer <token>" } for the desktop app
+```
+
+Antigravity CLI (agy): its hooks use their own JSON, so add `--format agy`. In `~/.gemini/config/hooks.json`:
+
+```json
+{
+  "gsnote-memory": {
+    "SessionStart": [{"type": "command", "command": "gsnote hook session-start --format agy", "timeout": 10}],
+    "PreToolUse": [{"matcher": "call_mcp_tool|mcp_memory_.*",
+                    "hooks": [{"type": "command", "command": "gsnote hook pre-tool-use --format agy", "timeout": 10}]}],
+    "Stop": [{"type": "command", "command": "gsnote hook stop --format agy", "timeout": 10}]
+  }
+}
+```
+
+and the server in `~/.gemini/config/mcp_config.json` (`"memory": {"serverUrl": "https://memory.example.com/mcp", "headers": {"Authorization": "Bearer <token>"}}`; keep the file mode 600).
 
 ## HTTP API
 

@@ -1,6 +1,7 @@
 """Coding-agent hooks for the agent-memory instance (GSNOTE_PROFILE=agent): `gsnote hook <event>`.
 
-The agent runs these locally (Claude Code; Codex uses the same JSON). They read the hook payload
+The agent runs these locally (Claude Code and Codex share this JSON; agy is translated by
+app/agy.py with --format agy). They read the hook payload
 on stdin and print at most one JSON reply. They fail open: any error means no output, so a down
 server or a bug never blocks the agent. Stdlib only.
 
@@ -15,6 +16,7 @@ import sys
 import time
 from pathlib import Path
 
+from app import agy
 from app.cli import CliError, _request
 from app.project import project_space
 
@@ -26,12 +28,16 @@ STATE_TTL = 7 * 24 * 60 * 60
 RECENT_PROJECT, RECENT_GLOBAL = 15, 5
 
 
-def run(event: str, stdin=sys.stdin, stdout=sys.stdout) -> int:
+def run(event: str, stdin=sys.stdin, stdout=sys.stdout, fmt: str = "claude") -> int:
     if os.environ.get("GSNOTE_HOOKS", "1") == "0":
         return 0
     try:
         payload = json.loads(stdin.read() or "{}")
-        reply = HANDLERS[event](payload)
+        if fmt == "agy":
+            server = _settings().get("GSNOTE_AGENT_MCP_NAME") or "memory"
+            reply = agy.from_claude(event, payload, HANDLERS[event](agy.to_claude(event, payload, server)))
+        else:
+            reply = HANDLERS[event](payload)
     except Exception:  # fail open, see module docstring
         return 0
     if reply:

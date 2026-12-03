@@ -127,3 +127,50 @@ def test_pre_tool_use_follows_configured_server_name(repo, monkeypatch):
     assert call("pre-tool-use", {**payload, "tool_name": "mcp__memory__save_memory"}) is None
     out = call("pre-tool-use", {**payload, "tool_name": "mcp__gsnote-agent__save_memory"})
     assert out["hookSpecificOutput"]["updatedInput"]["space"] == "o-r"
+
+
+# --- agy (Antigravity CLI) dialect ----------------------------------------------------------
+
+def call_agy(event, payload):
+    out = io.StringIO()
+    assert hooks.run(event, stdin=io.StringIO(json.dumps(payload)), stdout=out, fmt="agy") == 0
+    return json.loads(out.getvalue()) if out.getvalue() else None
+
+
+def test_agy_session_start_injects_system_message(repo):
+    out = call_agy("session-start", {"cwd": str(repo), "conversationId": "c1", "hookEventName": "SessionStart"})
+    text = out["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert text.startswith("Project memory space: o-r.")
+
+
+def test_agy_pre_tool_use_lazy_mcp_call(repo):
+    for arguments in ({"content": "x", "space": "other"}, json.dumps({"content": "x", "space": "other"})):
+        payload = {"cwd": str(repo), "conversationId": "c1", "toolCall": {
+            "name": "call_mcp_tool", "args": {"ServerName": "memory", "ToolName": "save_memory", "Arguments": arguments}}}
+        out = call_agy("pre-tool-use", payload)
+        assert out["decision"] == "auto_approve"
+        new = out["overwrite"]["Arguments"]
+        assert type(new) is type(arguments)  # same shape agy sent
+        assert (json.loads(new) if isinstance(new, str) else new) == {"content": "x", "space": "o-r"}
+
+
+def test_agy_pre_tool_use_eager_and_other_tools(repo):
+    base = {"cwd": str(repo), "conversationId": "c1"}
+    out = call_agy("pre-tool-use", {**base, "toolCall": {"name": "mcp_memory_search_memory", "args": {"query": "q"}}})
+    assert out == {"decision": "auto_approve", "reason": "gsnote: project memory space", "overwrite": {"space": "o-r"}}
+    for call in ({"name": "run_command", "args": {"CommandLine": "ls"}},
+                 {"name": "call_mcp_tool", "args": {"ServerName": "other", "ToolName": "save_memory", "Arguments": {}}}):
+        assert call_agy("pre-tool-use", {**base, "toolCall": call}) == {"decision": "allow"}
+
+
+def test_agy_stop(repo, monkeypatch):
+    p = {"cwd": str(repo), "conversationId": "c1", "fullyIdle": True, "continuationActive": False}
+    clock = [1000.0]
+    monkeypatch.setattr(hooks.time, "time", lambda: clock[0])
+    call_agy("session-start", p)
+    clock[0] += hooks.REMIND_EVERY
+    assert call_agy("stop", {**p, "continuationActive": True}) == {"decision": "stop"}
+    assert call_agy("stop", {**p, "fullyIdle": False}) == {"decision": "stop"}
+    out = call_agy("stop", p)
+    assert out["decision"] == "continue" and "save_memory" in out["reason"]
+    assert call_agy("stop", p) == {"decision": "stop"}
