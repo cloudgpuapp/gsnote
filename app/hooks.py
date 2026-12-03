@@ -7,7 +7,7 @@ server or a bug never blocks the agent. Stdlib only.
 
 - session-start: tell the agent its project space and show recent memories.
 - pre-tool-use: pin save_memory/search_memory to the project space (git only, no network).
-- stop: now and then, remind the agent to save what the session settled.
+- stop: after a commit (or a while without one), remind the agent to save what the work settled.
 """
 import json
 import os
@@ -18,12 +18,12 @@ from pathlib import Path
 
 from app import agy
 from app.cli import CliError, _request
-from app.project import project_space
+from app.project import head_commit, project_space
 
 CONFIG_FILE = Path.home() / ".config" / "gsnote" / "agent.env"
 STATE_DIR = Path.home() / ".cache" / "gsnote" / "hooks"
 TIMEOUT = 3  # seconds per request; hooks must not stall the agent
-REMIND_EVERY = 60 * 60  # seconds of session time between Stop reminders
+REMIND_EVERY = 30 * 60  # seconds between Stop reminders when nothing was committed
 STATE_TTL = 7 * 24 * 60 * 60
 RECENT_PROJECT, RECENT_GLOBAL = 15, 5
 
@@ -51,7 +51,7 @@ def session_start(payload: dict) -> dict | None:
         return None
     _prune_state()
     if not _read_state(payload):  # resume/compact also fire SessionStart: keep the original start
-        _update_state(payload, started=time.time())
+        _update_state(payload, started=time.time(), head=head_commit(payload.get("cwd") or "."))
     lines = [f"Project memory space: {space}. Save lasting decisions, conventions and gotchas with save_memory."]
     lines += _recent(space, RECENT_PROJECT) + _recent("global", RECENT_GLOBAL)
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(lines)}}
@@ -65,7 +65,7 @@ def pre_tool_use(payload: dict) -> dict | None:
     if not m:
         return None
     if m.group(1) == "save":
-        _update_state(payload, saved=time.time())
+        _update_state(payload, saved=time.time(), head=head_commit(payload.get("cwd") or "."))
     tool_input = payload.get("tool_input") or {}
     space = project_space(payload.get("cwd") or ".")
     if space is None:
@@ -86,17 +86,23 @@ def stop(payload: dict) -> dict | None:
     if project_space(payload.get("cwd") or ".") is None:
         return None
     now = time.time()
+    head = head_commit(payload.get("cwd") or ".")
     state = _read_state(payload)
     if not state:  # session predates the hooks: start the clock now
-        _update_state(payload, started=now)
+        _update_state(payload, started=now, head=head)
         return None
-    if now - max(state.values()) < REMIND_EVERY:
+    # A commit is when work settles, so remind once per new HEAD since the last save or reminder;
+    # the timer covers sessions that never commit (debugging, research).
+    committed = head is not None and head != state.get("head")
+    last = max(state.get(k, 0) for k in ("started", "saved", "reminded"))
+    if not committed and now - last < REMIND_EVERY:
         return None
-    _update_state(payload, reminded=now)
+    _update_state(payload, reminded=now, head=head)
     return {"decision": "block",
             # Claude Code shows this as a "blocking error", so say up front that it isn't one.
-            "reason": "Routine memory check, not an error: if this session settled a decision, convention "
-                      "or gotcha worth keeping, save it with save_memory; otherwise just stop."}
+            "reason": "Routine memory check, not an error: if this work surfaced a decision, convention or "
+                      "gotcha that a future session could not get from the code or git log, save it with "
+                      "save_memory (search first). Don't save what the commit did. Otherwise just stop."}
 
 
 HANDLERS = {"session-start": session_start, "pre-tool-use": pre_tool_use, "stop": stop}

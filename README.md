@@ -123,7 +123,7 @@ GSNOTE_AGENT_TOKEN=<token>
 |---|---|
 | `session-start` | Tells the agent its [project space](#cli) and lists the newest memories there and in `global` |
 | `pre-tool-use` | Sets `space` of `save_memory`/`search_memory` to the project space (`global` is left alone). Needs only git |
-| `stop` | At most once an hour, and not right after a save, asks the agent to save what the session settled |
+| `stop` | Asks the agent to save what the work settled: once after each new commit (any `HEAD` change, so a pull or checkout counts too) unless it saved since, otherwise after 30 minutes without a save or reminder |
 
 Hooks never block the agent: on any error (server down, no config, not a git repository) they print nothing. `GSNOTE_HOOKS=0` turns them off, e.g. for headless runs.
 
