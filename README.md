@@ -8,6 +8,7 @@ A self-hosted personal notes memory that any coding agent can use over MCP (ther
 - **One SQLite file.** [sqlite-vec](https://github.com/asg017/sqlite-vec) for vectors, FTS5 for keywords, fused with Reciprocal Rank Fusion. Easy to back up and export.
 - **Time-aware search.** `since` / `until` filters (whole days in your `TIMEZONE`) let the calling agent answer "what did I note last week?".
 - **Spaces.** Notes belong to a space (`work`, `personal`, a project name) and have a free-form category.
+- **Agent memory.** A second instance (`GSNOTE_PROFILE=agent`) gives coding agents shared project memory: one space per git repository, filled by the agents themselves, with [hooks](#agent-hooks) for Claude Code, Codex, Antigravity CLI and pi.
 
 Apache-2.0.
 
@@ -74,6 +75,15 @@ Other MCP clients: add an HTTP/streamable-HTTP server with the URL `http://local
 ### Agent memory profile
 
 A second instance started with `GSNOTE_PROFILE=agent` serves project memory for coding agents instead of personal notes. Run it next to your notes instance, with its own database and token. It serves `save_memory`, `search_memory`, `list_spaces` and `delete_memory`, with instructions telling agents to save decisions, conventions and gotchas on their own. The different tool names keep an agent that has both servers connected from mixing up your notes and its memory. `save_memory` needs an explicit space and refuses `default`. Use one space per project and `global` for preferences that apply everywhere. The HTTP API and CLI work the same on both profiles.
+
+| Tool | What it does |
+|---|---|
+| `save_memory` | Save a memory (`content`, `space`, optional `category`: `decision`, `convention`, `gotcha`, `todo` or `preference`) |
+| `search_memory` | Same as `search_notes` |
+| `list_spaces` | List spaces with note counts |
+| `delete_memory` | Permanently delete a memory by id |
+
+To run it with Compose, use a second checkout in another directory: its own `.env` with `GSNOTE_PROFILE=agent` and a different `API_TOKEN`, and another host port in `docker-compose.yml` (e.g. `8001:8000`). Compose names the volume after the directory, so the databases stay separate. In Kubernetes, install a second release in its own namespace (the chart's resource names are fixed) with `config.GSNOTE_PROFILE: agent`. Then connect it as `memory` and add the [agent hooks](#agent-hooks).
 
 ## CLI
 
