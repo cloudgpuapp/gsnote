@@ -272,3 +272,12 @@ def test_min_similarity_auto_default_is_for_bge_only(monkeypatch):
     monkeypatch.setenv("RETRIEVAL_MIN_SIMILARITY", "0.3")
     get_settings.cache_clear()
     assert _min_similarity(get_settings()) == 0.3
+
+
+def test_search_top_k_validation(tmp_path, monkeypatch):
+    import pytest
+    from app.retrieval import search
+
+    for bad in (-2, 0, 51):
+        with pytest.raises(ValueError, match="top_k"):
+            search(None, top_k=bad)
