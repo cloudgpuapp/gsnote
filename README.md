@@ -12,6 +12,8 @@ A self-hosted personal notes memory that any coding agent can use over MCP (ther
 
 Apache-2.0.
 
+![How coding agents connect to gsnote: MCP to the notes and agent-memory instances, hooks to agent memory over HTTP; inside, local embeddings, hybrid search and one SQLite file](assets/flow.svg)
+
 ## Quick start
 
 ```bash
