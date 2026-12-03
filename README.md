@@ -135,6 +135,16 @@ claude mcp add --scope user --transport http memory https://memory.example.com/m
 
 In a git repository the `pre-tool-use` hook also approves `save_memory` and `search_memory` of that server (no other), so they run without a permission prompt; `delete_memory` still asks. Codex uses the same events and JSON, but this has not been tested there yet.
 
+pi (1.7+): connect the server with `direct` exposure (the hooks only see direct tool calls) and install the adapter extension, which runs the same `gsnote hook` commands:
+
+```bash
+pi mcp add memory --url https://memory.example.com/mcp --exposure direct \
+  --header 'Authorization=!. ~/.config/gsnote/agent.env && echo "Bearer $GSNOTE_AGENT_TOKEN"'
+cp integrations/pi/gsnote-memory.ts ~/.pi/agent/extensions/
+```
+
+The `!` header runs a command, so the token stays in `agent.env` and out of `mcp.json`. The extension injects the session-start context with the first prompt, pins the space before `save_memory`/`search_memory`, and adds the stop reminder as one extra turn.
+
 ## HTTP API
 
 All routes except `/health` need `Authorization: Bearer $API_TOKEN`. If `API_TOKEN` is empty they return 503.
