@@ -84,8 +84,9 @@ def _emit(args, payload, human) -> None:
 
 
 def cmd_health(args) -> None:
-    payload = _request("GET", "/health", base_url=_base_url(args), token=None)
-    _emit(args, payload, lambda p: print(p.get("status", "ok")))
+    url = _base_url(args)
+    payload = _request("GET", "/health", base_url=url, token=None)
+    _emit(args, payload, lambda p: print(f"{p.get('status', 'ok')}  {url}"))
 
 
 def cmd_add(args) -> None:

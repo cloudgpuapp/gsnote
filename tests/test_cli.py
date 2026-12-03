@@ -65,7 +65,7 @@ def test_health_no_token(api, monkeypatch, capsys):
     monkeypatch.setenv("GSNOTE_URL", "http://test")
     monkeypatch.delenv("API_TOKEN", raising=False)
     assert cli.main(["health"]) == 0
-    assert capsys.readouterr().out.strip() == "ok"
+    assert capsys.readouterr().out.strip() == "ok  http://test"
 
 
 def test_add(api, monkeypatch, capsys):

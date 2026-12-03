@@ -80,7 +80,7 @@ A second instance started with `GSNOTE_PROFILE=agent` serves project memory for 
 `gsnote` is a thin client over the HTTP API (installed with the package; `uv run gsnote ...` from a checkout). It takes the URL and token from `--url`/`--token`, then `GSNOTE_URL`/`API_TOKEN`, then `~/.config/gsnote/notes.env` (same keys; default URL `http://localhost:8000`). `--agent` uses the agent-memory instance instead: `GSNOTE_AGENT_URL`/`GSNOTE_AGENT_TOKEN` or `~/.config/gsnote/agent.env`, the file the [agent hooks](#agent-hooks) read. `--json` works on every command.
 
 ```bash
-gsnote health
+gsnote health                     # prints the server URL it checked
 gsnote add "Decided to move the API to Postgres" --space work --category decision
 echo "from a pipe" | gsnote add
 gsnote search "postgres" --space work --since 2026-11-01 --until 2026-11-07 --top-k 5
