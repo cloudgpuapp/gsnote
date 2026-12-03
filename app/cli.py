@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -45,15 +46,34 @@ def _request(method: str, path: str, *, base_url: str, token: str | None,
         raise CliError(f"connection to {base_url} failed: {e}") from e
 
 
+CONFIG_DIR = Path.home() / ".config" / "gsnote"
+
+
+def _config(args) -> dict[str, str]:
+    """URL and token: flags, then environment, then ~/.config/gsnote/notes.env (agent.env with --agent)."""
+    if args.agent:
+        file, url_key, token_key = CONFIG_DIR / "agent.env", "GSNOTE_AGENT_URL", "GSNOTE_AGENT_TOKEN"
+    else:
+        file, url_key, token_key = CONFIG_DIR / "notes.env", "GSNOTE_URL", "API_TOKEN"
+    values = {}
+    if file.exists():
+        for line in file.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and not key.strip().startswith("#"):
+                values[key.strip()] = value.strip().strip("\"'")
+    return {"url": args.url or os.environ.get(url_key) or values.get(url_key) or DEFAULT_URL,
+            "token": args.token or os.environ.get(token_key) or values.get(token_key, "")}
+
+
 def _require_token(args) -> str:
-    token = args.token or os.environ.get("API_TOKEN", "")
+    token = _config(args)["token"]
     if not token:
-        raise CliError("no API token: set API_TOKEN (or pass --token)")
+        raise CliError("no API token: set API_TOKEN, pass --token or put it in ~/.config/gsnote/notes.env")
     return token
 
 
 def _base_url(args) -> str:
-    return args.url or os.environ.get("GSNOTE_URL", DEFAULT_URL)
+    return _config(args)["url"]
 
 
 def _emit(args, payload, human) -> None:
@@ -162,6 +182,8 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--url", help=f"server URL (env GSNOTE_URL, default {DEFAULT_URL})")
     common.add_argument("--token", help="API token (env API_TOKEN)")
     common.add_argument("--json", action="store_true", help="print raw API response")
+    common.add_argument("--agent", action="store_true",
+                        help="use the agent-memory instance (GSNOTE_AGENT_URL/TOKEN, ~/.config/gsnote/agent.env)")
 
     parser = argparse.ArgumentParser(prog="gsnote", description="CLI for the gsnote HTTP API")
     sub = parser.add_subparsers(dest="command", required=True)

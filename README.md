@@ -77,7 +77,7 @@ A second instance started with `GSNOTE_PROFILE=agent` serves project memory for 
 
 ## CLI
 
-`gsnote` is a thin client over the HTTP API (installed with the package; `uv run gsnote ...` from a checkout). It reads `API_TOKEN` and `GSNOTE_URL` (default `http://localhost:8000`); `--url`, `--token` and `--json` work on every command.
+`gsnote` is a thin client over the HTTP API (installed with the package; `uv run gsnote ...` from a checkout). It takes the URL and token from `--url`/`--token`, then `GSNOTE_URL`/`API_TOKEN`, then `~/.config/gsnote/notes.env` (same keys; default URL `http://localhost:8000`). `--agent` uses the agent-memory instance instead: `GSNOTE_AGENT_URL`/`GSNOTE_AGENT_TOKEN` or `~/.config/gsnote/agent.env`, the file the [agent hooks](#agent-hooks) read. `--json` works on every command.
 
 ```bash
 gsnote health

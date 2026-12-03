@@ -21,6 +21,15 @@ class FakeResponse:
         return False
 
 
+@pytest.fixture(autouse=True)
+def no_user_config(monkeypatch, tmp_path):
+    """Keep the developer's ~/.config/gsnote out of the tests."""
+    monkeypatch.setattr(cli, "CONFIG_DIR", tmp_path / "config")
+    for key in ("GSNOTE_URL", "API_TOKEN", "GSNOTE_AGENT_URL", "GSNOTE_AGENT_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    return tmp_path / "config"
+
+
 @pytest.fixture
 def api(monkeypatch):
     """Intercept urlopen and record requests; returns a dict of path -> payload."""
@@ -188,3 +197,12 @@ def test_http_error(monkeypatch, capsys):
     monkeypatch.setattr(cli, "urlopen", raise_401)
     assert cli.main(["search", "x"]) == 1
     assert "401" in capsys.readouterr().err
+
+
+def test_config_files_and_agent_flag(api, no_user_config, capsys):
+    no_user_config.mkdir()
+    (no_user_config / "notes.env").write_text("GSNOTE_URL=http://test\nAPI_TOKEN='notes-tok'\n")
+    (no_user_config / "agent.env").write_text("GSNOTE_AGENT_URL=http://test\nGSNOTE_AGENT_TOKEN=agent-tok\n")
+    assert cli.main(["spaces"]) == 0
+    assert cli.main(["spaces", "--agent"]) == 0
+    assert [c[2]["Authorization"] for c in api] == ["Bearer notes-tok", "Bearer agent-tok"]
