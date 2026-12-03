@@ -7,6 +7,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+from app.project import project_space
+
 DEFAULT_URL = "http://localhost:8000"
 
 
@@ -139,6 +141,16 @@ def cmd_import(args) -> None:
           lambda p: print(f"imported {p['imported']}, skipped {p['skipped']}"))
 
 
+def cmd_project_space(args) -> None:
+    try:
+        space = project_space(args.path)
+    except ValueError as e:
+        raise CliError(str(e)) from e
+    if space is None:
+        raise CliError(f"no project space for {args.path} (not a git repository?)")
+    print(space)
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--url", help=f"server URL (env GSNOTE_URL, default {DEFAULT_URL})")
@@ -184,6 +196,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("import", parents=[common], help="import notes from an export file")
     p.add_argument("file", help="export JSON file ('-' reads stdin)")
     p.set_defaults(func=cmd_import)
+
+    p = sub.add_parser("project-space", help="print the agent-memory space for a git repository")
+    p.add_argument("path", nargs="?", default=".")
+    p.set_defaults(func=cmd_project_space)
 
     return parser
 

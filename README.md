@@ -91,6 +91,8 @@ gsnote export -o gsnote-export.json
 gsnote import gsnote-export.json
 ```
 
+`gsnote project-space [path]` prints the agent-memory space for a git repository: one space per repository, the same for every clone, worktree, branch and host. It comes from the `origin` path (`git@github.com:gscode1/gsnote.git` → `gscode1-gsnote`; host and credentials ignored; names over 32 characters are shortened with a hash). Override per clone with `git config gsnote.space <name>` or per process with `GSNOTE_SPACE`. Without a usable remote it falls back to `local-<repo dir>`, which is not stable across hosts. `default` and `global` are never derived.
+
 `search` also takes `--category` and `--broad` (skip the relevance gate). `since`/`until` accept `YYYY-MM-DD` or an ISO-8601 datetime, inclusive.
 
 ## HTTP API
