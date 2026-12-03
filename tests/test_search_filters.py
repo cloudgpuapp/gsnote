@@ -163,6 +163,21 @@ def client(monkeypatch):
         yield c
 
 
+@pytest.mark.parametrize("top_k", [-2, 0, 51, 10**30])
+@pytest.mark.parametrize("query", [None, "alpha"])
+def test_top_k_out_of_range_rejected(query, top_k):
+    note("alpha")
+    with pytest.raises(ValueError, match="top_k"):
+        search(query, top_k=top_k)
+
+
+def test_api_rejects_out_of_range_top_k(client):
+    note("alpha")
+    for top_k in (-2, 0, 51):
+        assert client.get("/search", params={"q": "alpha", "top_k": top_k}).status_code == 422
+    assert client.get("/search", params={"top_k": 50}).status_code == 200
+
+
 def test_api_search_filters_and_list_mode(client, warsaw):
     a = note("alpha", "2026-03-05T10:00:00+00:00", space="work", category="task")
     note("beta", "2026-03-06T10:00:00+00:00", space="home")

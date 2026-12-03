@@ -16,7 +16,7 @@ from pydantic import Field
 from app import capture, spaces
 from app.config import get_settings
 from app.db import EmbeddingConfigMismatch
-from app.retrieval import search
+from app.retrieval import MAX_TOP_K, search
 
 INSTRUCTIONS = """\
 Personal notes memory shared across the user's agents.
@@ -120,7 +120,7 @@ def search_notes(
         str | None,
         Field(description="Inclusive end: YYYY-MM-DD or ISO-8601 datetime, in the server timezone."),
     ] = None,
-    limit: Annotated[int, Field(ge=1, le=50, description="Maximum notes to return.")] = 10,
+    limit: Annotated[int, Field(ge=1, le=MAX_TOP_K, description="Maximum notes to return.")] = 10,
     broad: Annotated[
         bool,
         Field(
