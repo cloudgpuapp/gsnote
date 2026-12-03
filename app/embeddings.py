@@ -1,7 +1,7 @@
 """Embeddings: in-process fastembed (ONNX, CPU) by default, or any OpenAI-compatible endpoint."""
 import math
 import re
-from functools import lru_cache
+import threading
 
 import httpx
 
@@ -48,12 +48,20 @@ def document_prefix() -> str:
     return E5_DOCUMENT_PREFIX if is_e5(settings.embedding_model) else ""
 
 
-@lru_cache
-def _model():
-    from fastembed import TextEmbedding
+_model_lock = threading.Lock()
+_loaded_model = None
 
-    settings = get_settings()
-    return TextEmbedding(model_name=settings.embedding_model)
+
+def _model():
+    # Requests run in a thread pool. Without the lock, parallel first requests would each load
+    # a copy of the model (~1 GB each) and get the pod OOM-killed.
+    global _loaded_model
+    with _model_lock:
+        if _loaded_model is None:
+            from fastembed import TextEmbedding
+
+            _loaded_model = TextEmbedding(model_name=get_settings().embedding_model)
+    return _loaded_model
 
 
 def _embed_api(texts: list[str]) -> list[list[float]]:
