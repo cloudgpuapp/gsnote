@@ -1,0 +1,207 @@
+{
+  "instructions": "Personal notes memory shared across the user's agents.\n\nSaving (save_note):\n- Only when the user asks to remember something or confirms a decision or fact worth keeping.\n- Never save chit-chat, code, logs, secrets, or what the repo or git history already holds.\n- One self-contained fact per note: names and absolute dates, not \"this\" or \"today\". Keep the user's language.\n- Search first; skip duplicates.\n- Space: the one the user names, else the project's default (e.g. from CLAUDE.md or AGENTS.md), else ask.\n\nRecall (search_notes):\n- Turn relative dates into since/until using the returned today and timezone.\n- If notes conflict, trust the newest and mention the change.",
+  "tools": [
+    {
+      "annotations": {
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false,
+        "read_only_hint": false
+      },
+      "description": "Save one note. Only when the user asks to remember something or confirms a decision worth keeping.",
+      "input_schema": {
+        "properties": {
+          "category": {
+            "default": "note",
+            "description": "Free-form label, e.g. note, idea, task, decision, meeting.",
+            "title": "Category",
+            "type": "string"
+          },
+          "content": {
+            "description": "Self-contained statement with names and absolute dates, in the user's language.",
+            "title": "Content",
+            "type": "string"
+          },
+          "space": {
+            "default": "default",
+            "description": "Collection such as work, personal or a project name; created on first use.",
+            "title": "Space",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "save_noteArguments",
+        "type": "object"
+      },
+      "name": "save_note",
+      "output_schema": {
+        "additionalProperties": true,
+        "title": "save_noteDictOutput",
+        "type": "object"
+      },
+      "title": "Save note"
+    },
+    {
+      "annotations": {
+        "open_world_hint": false,
+        "read_only_hint": true
+      },
+      "description": "Search notes by meaning and keywords. Without a query, list matching notes newest first. Returns today's date and timezone.",
+      "input_schema": {
+        "properties": {
+          "broad": {
+            "default": false,
+            "description": "Set true for open-ended questions about the user's preferences, habits or history that may span many notes: skips the relevance filter so weaker matches are returned too. Default false returns only close matches.",
+            "title": "Broad",
+            "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this category.",
+            "title": "Category"
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum notes to return.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What to find, in natural language. Omit to list.",
+            "title": "Query"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Inclusive start: YYYY-MM-DD or ISO-8601 datetime, in the server timezone.",
+            "title": "Since"
+          },
+          "space": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this space. Omit to search all.",
+            "title": "Space"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Inclusive end: YYYY-MM-DD or ISO-8601 datetime, in the server timezone.",
+            "title": "Until"
+          }
+        },
+        "title": "search_notesArguments",
+        "type": "object"
+      },
+      "name": "search_notes",
+      "output_schema": {
+        "additionalProperties": true,
+        "title": "search_notesDictOutput",
+        "type": "object"
+      },
+      "title": "Search notes"
+    },
+    {
+      "annotations": {
+        "open_world_hint": false,
+        "read_only_hint": true
+      },
+      "description": "List spaces with note counts.",
+      "input_schema": {
+        "properties": {},
+        "title": "list_spacesArguments",
+        "type": "object"
+      },
+      "name": "list_spaces",
+      "output_schema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_spacesOutput",
+        "type": "object"
+      },
+      "title": "List spaces"
+    },
+    {
+      "annotations": {
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false,
+        "read_only_hint": false
+      },
+      "description": "Permanently delete a note by id. Only when the user asks.",
+      "input_schema": {
+        "properties": {
+          "note_id": {
+            "description": "Note id from save_note or search_notes.",
+            "title": "Note Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id"
+        ],
+        "title": "delete_noteArguments",
+        "type": "object"
+      },
+      "name": "delete_note",
+      "output_schema": {
+        "additionalProperties": true,
+        "title": "delete_noteDictOutput",
+        "type": "object"
+      },
+      "title": "Delete note"
+    }
+  ]
+}

@@ -1,8 +1,10 @@
 """MCP server: tool functions, /mcp auth, and a real streamable-HTTP protocol round trip."""
 import asyncio
+import json
 import socket
 import threading
 import time
+from pathlib import Path
 
 import pytest
 import uvicorn
@@ -124,27 +126,37 @@ def test_mcp_rejects_missing_and_wrong_token(monkeypatch):
 
 @pytest.fixture
 def server_url(monkeypatch):
+    """Factory: start the app (with the current env) and return its /mcp URL; stopped at teardown."""
     monkeypatch.setenv("API_TOKEN", "s3cret")
-    get_settings.cache_clear()
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    deadline = time.time() + 15
-    while not server.started and time.time() < deadline:
-        time.sleep(0.05)
-    assert server.started
-    yield f"http://127.0.0.1:{port}/mcp"
-    server.should_exit = True
-    thread.join(timeout=10)
+    servers = []
+
+    def start() -> str:
+        get_settings.cache_clear()
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        servers.append((server, thread))
+        deadline = time.time() + 15
+        while not server.started and time.time() < deadline:
+            time.sleep(0.05)
+        assert server.started
+        return f"http://127.0.0.1:{port}/mcp"
+
+    yield start
+    for server, thread in servers:
+        server.should_exit = True
+        thread.join(timeout=10)
 
 
 def test_mcp_protocol_list_save_search(server_url):
+    url = server_url()
+
     async def run():
         http = create_mcp_http_client(headers={"Authorization": "Bearer s3cret"})
-        async with http, streamable_http_client(server_url, http_client=http) as (read, write):
+        async with http, streamable_http_client(url, http_client=http) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 tools = {t.name: t for t in (await session.list_tools()).tools}
@@ -180,9 +192,11 @@ def test_mcp_protocol_list_save_search(server_url):
 
 
 def test_mcp_protocol_guidance_titles_annotations(server_url):
+    url = server_url()
+
     async def run():
         http = create_mcp_http_client(headers={"Authorization": "Bearer s3cret"})
-        async with http, streamable_http_client(server_url, http_client=http) as (read, write):
+        async with http, streamable_http_client(url, http_client=http) as (read, write):
             async with ClientSession(read, write) as session:
                 init = await session.initialize()
                 tools = {t.name: t for t in (await session.list_tools()).tools}
@@ -209,3 +223,60 @@ def test_mcp_protocol_guidance_titles_annotations(server_url):
     assert props["search_notes"]["broad"]["type"] == "boolean" and props["search_notes"]["broad"]["default"] is False
     assert props["search_notes"]["limit"]["maximum"] == 50 and props["search_notes"]["limit"]["minimum"] == 1
     assert tools["list_spaces"].input_schema.get("properties", {}) == {}
+
+
+# --- profiles -------------------------------------------------------------------------------
+
+SNAPSHOT = Path(__file__).parent / "snapshots" / "notes_mcp.json"
+
+
+def _listing(profile: str) -> dict:
+    server = mcp_server.build_server(profile)
+    tools = asyncio.run(server.list_tools())
+    return {"instructions": server.instructions,
+            "tools": [t.model_dump(mode="json", exclude_none=True) for t in tools]}
+
+
+def test_notes_profile_is_unchanged():
+    # The notes instance is the user's personal notes: its tools and guidance must not drift
+    # when agent features are added. Update the snapshot only for a deliberate notes change.
+    assert _listing("notes") == json.loads(SNAPSHOT.read_text())
+
+
+def test_agent_profile_tool_set():
+    listing = _listing("agent")
+    tools = {t["name"]: t for t in listing["tools"]}
+    assert set(tools) == {"save_memory", "search_memory", "list_spaces", "delete_memory"}
+    assert tools["save_memory"]["input_schema"]["required"] == ["content", "space"]
+    assert "save_memory" in listing["instructions"] and "save_note" in listing["instructions"]
+
+
+def test_save_memory_requires_a_real_space():
+    out = mcp_server.save_memory("API moved to Postgres", space="gscode1-gsnote")
+    assert (out["space"], out["category"]) == ("gscode1-gsnote", "decision")
+    row = get_conn().execute("SELECT source FROM notes WHERE id = ?", (out["id"],)).fetchone()
+    assert row["source"] == "agent"
+    for bad in ("default", " Default ", "!!bad!!"):
+        with pytest.raises(ToolError):
+            mcp_server.save_memory("x", space=bad)
+    assert mcp_server.delete_memory(out["id"]) == {"id": out["id"], "deleted": True}
+
+
+def test_mcp_protocol_agent_profile(monkeypatch, server_url):
+    monkeypatch.setenv("GSNOTE_PROFILE", "agent")
+    url = server_url()
+
+    async def run():
+        http = create_mcp_http_client(headers={"Authorization": "Bearer s3cret"})
+        async with http, streamable_http_client(url, http_client=http) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                names = {t.name for t in (await session.list_tools()).tools}
+                saved = await session.call_tool("save_memory", {"content": "Use uv", "space": "proj"})
+                found = await session.call_tool("search_memory", {"space": "proj"})
+                return names, saved, found
+
+    names, saved, found = asyncio.run(run())
+    assert names == {"save_memory", "search_memory", "list_spaces", "delete_memory"}
+    assert not saved.is_error and not found.is_error
+    assert [n["content"] for n in found.structured_content["notes"]] == ["Use uv"]

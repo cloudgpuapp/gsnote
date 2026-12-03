@@ -6,6 +6,7 @@ image:
 # Non-secret config — rendered into the gsnote-config ConfigMap.
 # Full list: see .env.example in the repo root.
 config:
+  GSNOTE_PROFILE: notes # notes | agent (project memory for coding agents; deploy as a separate release)
   DB_PATH: /data/gsnote.db
   EMBEDDING_PROVIDER: local # local (in-process) | api (OpenAI-compatible endpoint)
   EMBEDDING_MODEL: BAAI/bge-large-en-v1.5
