@@ -215,3 +215,28 @@ def test_vectors_are_normalised_to_unit_length(monkeypatch):
     scaled, unit = embeddings.embed_many(["a", "b"])
     assert scaled == pytest.approx([0.6, 0.0, 0.8])
     assert unit == [1.0, 0.0, 0.0]
+
+
+def test_model_loads_once_under_concurrent_first_calls(monkeypatch):
+    import threading
+    import time
+
+    import fastembed
+
+    from app import embeddings
+
+    loads = []
+
+    class SlowModel:
+        def __init__(self, model_name):
+            loads.append(model_name)
+            time.sleep(0.2)  # long enough for every thread to reach _model() first
+
+    monkeypatch.setattr(fastembed, "TextEmbedding", SlowModel)
+    monkeypatch.setattr(embeddings, "_loaded_model", None)
+    threads = [threading.Thread(target=embeddings._model) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(loads) == 1
