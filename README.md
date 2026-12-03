@@ -100,6 +100,7 @@ For an instance run with `GSNOTE_PROFILE=agent`, `gsnote hook <event>` gives cod
 ```bash
 GSNOTE_AGENT_URL=https://memory.example.com
 GSNOTE_AGENT_TOKEN=<token>
+# GSNOTE_AGENT_MCP_NAME=memory   # the name you connect the MCP server under
 ```
 
 | Hook | What it does |
@@ -110,7 +111,7 @@ GSNOTE_AGENT_TOKEN=<token>
 
 Hooks never block the agent: on any error (server down, no config, not a git repository) they print nothing. `GSNOTE_HOOKS=0` turns them off, e.g. for headless runs.
 
-Claude Code: connect the MCP server under any name, then add the hooks to `~/.claude/settings.json`:
+Claude Code: connect the MCP server as `memory` (or set `GSNOTE_AGENT_MCP_NAME`), then add the hooks to `~/.claude/settings.json`:
 
 ```bash
 claude mcp add --scope user --transport http memory https://memory.example.com/mcp \
@@ -121,14 +122,14 @@ claude mcp add --scope user --transport http memory https://memory.example.com/m
 {
   "hooks": {
     "SessionStart": [{"hooks": [{"type": "command", "command": "gsnote hook session-start", "timeout": 10}]}],
-    "PreToolUse": [{"matcher": "mcp__.*__(save|search)_memory",
+    "PreToolUse": [{"matcher": "mcp__memory__(save|search)_memory",
                     "hooks": [{"type": "command", "command": "gsnote hook pre-tool-use", "timeout": 10}]}],
     "Stop": [{"hooks": [{"type": "command", "command": "gsnote hook stop", "timeout": 10}]}]
   }
 }
 ```
 
-In a git repository the `pre-tool-use` hook also approves `save_memory` and `search_memory`, so they run without a permission prompt; `delete_memory` still asks. Codex uses the same events and JSON, but this has not been tested there yet.
+In a git repository the `pre-tool-use` hook also approves `save_memory` and `search_memory` of that server (no other), so they run without a permission prompt; `delete_memory` still asks. Codex uses the same events and JSON, but this has not been tested there yet.
 
 ## HTTP API
 

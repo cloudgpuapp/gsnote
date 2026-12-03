@@ -25,8 +25,6 @@ REMIND_EVERY = 60 * 60  # seconds of session time between Stop reminders
 STATE_TTL = 7 * 24 * 60 * 60
 RECENT_PROJECT, RECENT_GLOBAL = 15, 5
 
-_MEMORY_TOOL = re.compile(r"^mcp__.+__(save|search)_memory$")
-
 
 def run(event: str, stdin=sys.stdin, stdout=sys.stdout) -> int:
     if os.environ.get("GSNOTE_HOOKS", "1") == "0":
@@ -54,7 +52,10 @@ def session_start(payload: dict) -> dict | None:
 
 
 def pre_tool_use(payload: dict) -> dict | None:
-    m = _MEMORY_TOOL.match(payload.get("tool_name") or "")
+    # Only the configured server: auto-approving any MCP server's save_memory would hand it the
+    # user's trust.
+    server = _settings().get("GSNOTE_AGENT_MCP_NAME") or "memory"
+    m = re.fullmatch(rf"mcp__{re.escape(server)}__(save|search)_memory", payload.get("tool_name") or "")
     if not m:
         return None
     if m.group(1) == "save":
@@ -109,14 +110,20 @@ def _recent(space: str, limit: int) -> list[str]:
 
 
 def _config() -> tuple[str, str]:
+    settings = _settings()
+    return settings.get("GSNOTE_AGENT_URL", ""), settings.get("GSNOTE_AGENT_TOKEN", "")
+
+
+def _settings() -> dict[str, str]:
+    """GSNOTE_AGENT_* from ~/.config/gsnote/agent.env, overridden by the environment."""
     values = {}
     if CONFIG_FILE.exists():
         for line in CONFIG_FILE.read_text().splitlines():
             key, sep, value = line.partition("=")
             if sep and not key.strip().startswith("#"):
                 values[key.strip()] = value.strip().strip("\"'")
-    url, token = ("GSNOTE_AGENT_URL", "GSNOTE_AGENT_TOKEN")
-    return os.environ.get(url) or values.get(url, ""), os.environ.get(token) or values.get(token, "")
+    values.update({k: v for k, v in os.environ.items() if k.startswith("GSNOTE_AGENT_") and v})
+    return values
 
 
 def _state_file(payload: dict) -> Path | None:

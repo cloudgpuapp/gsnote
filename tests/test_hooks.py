@@ -63,7 +63,7 @@ def test_pre_tool_use_pins_space_and_keeps_other_fields(repo):
     assert out["permissionDecision"] == "allow"
     assert out["updatedInput"] == {"content": "Use uv", "space": "o-r", "category": "convention"}
 
-    payload["tool_name"] = "mcp__whatever__search_memory"
+    payload["tool_name"] = "mcp__memory__search_memory"
     payload["tool_input"] = {"query": "uv"}  # omitted space would search every project
     assert call("pre-tool-use", payload)["hookSpecificOutput"]["updatedInput"] == {"query": "uv", "space": "o-r"}
 
@@ -75,6 +75,7 @@ def test_pre_tool_use_keeps_global_and_ignores_other_tools(repo):
         assert out["hookSpecificOutput"]["updatedInput"] == tool_input
     for name, tool_input in [("mcp__memory__delete_memory", {"memory_id": "1"}),
                              ("mcp__gsnote__save_note", {"content": "x", "space": "work"}),
+                             ("mcp__other__save_memory", {"content": "x", "space": "o-r"}),  # not our server
                              ("Bash", {"command": "ls"})]:
         assert call("pre-tool-use", {**base, "tool_name": name, "tool_input": tool_input}) is None
 
@@ -118,3 +119,11 @@ def test_fails_open_and_kill_switch(repo, monkeypatch):
     assert hooks.run("stop", stdin=io.StringIO("not json"), stdout=out) == 0 and out.getvalue() == ""
     monkeypatch.setenv("GSNOTE_HOOKS", "0")
     assert call("session-start", {"cwd": str(repo), "session_id": "s1"}) is None
+
+
+def test_pre_tool_use_follows_configured_server_name(repo, monkeypatch):
+    monkeypatch.setenv("GSNOTE_AGENT_MCP_NAME", "gsnote-agent")
+    payload = {"cwd": str(repo), "session_id": "s1", "tool_input": {"content": "x"}}
+    assert call("pre-tool-use", {**payload, "tool_name": "mcp__memory__save_memory"}) is None
+    out = call("pre-tool-use", {**payload, "tool_name": "mcp__gsnote-agent__save_memory"})
+    assert out["hookSpecificOutput"]["updatedInput"]["space"] == "o-r"
