@@ -22,6 +22,7 @@ from app.spaces import normalize_space
 _CREATED = "datetime({col}created_at)"
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _UTC_FMT = "%Y-%m-%d %H:%M:%S"
+MAX_TOP_K = 50  # per-call ceiling for every caller (HTTP, CLI, MCP)
 
 
 @dataclass(frozen=True)
@@ -263,9 +264,12 @@ def search(
     it (broad recall: the top `top_k` by fused rank); True forces it.
 
     since/until: YYYY-MM-DD (whole day in the configured TIMEZONE) or an ISO-8601 datetime.
-    Raises ValueError on invalid filters. With an empty query, lists the newest matching
-    notes (score is None). Otherwise each result carries its fused `score`.
+    Raises ValueError on invalid filters or top_k outside 1..MAX_TOP_K. With an empty query,
+    lists the newest matching notes (score is None). Otherwise each result carries its fused `score`.
     """
+    if top_k is not None and not 1 <= top_k <= MAX_TOP_K:
+        # Unchecked, a negative LIMIT is unlimited in SQLite and slices off the tail of the results.
+        raise ValueError(f"top_k must be between 1 and {MAX_TOP_K}")
     filters = build_filters(space, category, since, until)
     settings = get_settings()
     top_k = top_k or settings.retrieval_top_k

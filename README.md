@@ -188,7 +188,7 @@ All routes except `/health` need `Authorization: Bearer $API_TOKEN`. If `API_TOK
 |---|---|
 | `GET /health` | Liveness (no auth) |
 | `POST /capture` | Save a note: `{content, space?, category?, source?}` |
-| `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k`, `broad` (`true` skips the relevance gate) |
+| `GET /search` | `q`, `space`, `category`, `since`, `until`, `top_k` (1–50), `broad` (`true` skips the relevance gate) |
 | `GET /spaces` | Spaces with counts |
 | `DELETE /notes/{id}` | Delete a note |
 | `GET /export` | All notes as JSON |
