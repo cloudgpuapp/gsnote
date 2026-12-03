@@ -99,6 +99,31 @@ def test_stop_reminds_rarely_and_not_after_a_save(repo, monkeypatch):
     assert call("stop", p) is None  # saved a moment ago
 
 
+def commit(repo):
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t",
+                    "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+
+
+def test_stop_reminds_once_per_commit(repo, monkeypatch):
+    p = {"cwd": str(repo), "session_id": "s1"}
+    clock = [1000.0]
+    monkeypatch.setattr(hooks.time, "time", lambda: clock[0])
+    call("session-start", p)  # repository without commits yet
+    assert call("stop", p) is None
+
+    commit(repo)
+    assert call("stop", p)["decision"] == "block"  # no waiting for the timer
+    assert call("stop", p) is None  # once per commit
+
+    commit(repo)
+    call("pre-tool-use", {**p, "tool_name": "mcp__memory__save_memory", "tool_input": {"space": "o-r"}})
+    assert call("stop", p) is None  # saved after the commit
+
+    call("pre-tool-use", {**p, "tool_name": "mcp__memory__save_memory", "tool_input": {"space": "o-r"}})
+    commit(repo)
+    assert call("stop", p)["decision"] == "block"  # committed after the save
+
+
 def test_stop_for_session_without_state_starts_clock(repo):
     assert call("stop", {"cwd": str(repo), "session_id": "new"}) is None
     assert (hooks.STATE_DIR / "new.json").exists()

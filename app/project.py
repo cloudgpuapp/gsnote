@@ -40,6 +40,11 @@ def project_space(cwd: str | os.PathLike = ".") -> str | None:
     return _slug("local-" + Path(common).parent.name.lower()) if common else None
 
 
+def head_commit(cwd: str | os.PathLike = ".") -> str | None:
+    """Commit checked out in cwd, or None (not a repository, or no commits yet)."""
+    return _git(cwd, "rev-parse", "HEAD")
+
+
 def remote_path(url: str) -> str | None:
     """Lowercased repository path of a remote URL ("owner/repo", "group/sub/repo").
 
